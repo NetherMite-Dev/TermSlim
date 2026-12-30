@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TermSlim — Offline Terminal Output &amp; Build Log Compressor for AI Agents</title>
+  <style>
+    :root {
+      --bg: #0a0e13;
+      --surface: #111720;
+      --surface-raised: #18212d;
+      --surface-hover: #212c3c;
+      --surface-inset: #080b10;
+      --border: rgba(226, 232, 240, 0.11);
+      --border-strong: rgba(226, 232, 240, 0.22);
+      --text: #e6edf5;
+      --text-strong: #f8fafc;
+      --text-soft: #cbd5e1;
+      --muted: #8b98ab;
+      --accent: #06b6d4;
+      --accent-hover: #22d3ee;
+      --accent-ink: #042029;
+      --accent-soft: rgba(6, 182, 212, 0.15);
+      --accent-text: #67e8f9;
+      --ok-text: #6ee7b7;
+      --warn-text: #fcd34d;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 20px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-md);
+      background: var(--accent-soft);
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: var(--accent-text);
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      color: var(--text-strong);
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button,
+    a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    button:hover,
+    a.btn:hover {
+      background: var(--surface-hover);
+      border-color: rgba(226, 232, 240, 0.36);
+    }
+
+    button:focus-visible,
+    a.btn:focus-visible,
+    textarea:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    main {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+      color: var(--text-strong);
+    }
+
+    .val-accent { color: var(--accent-text); }
+    .val-ok { color: var(--ok-text); }
+    .val-warn { color: var(--warn-text); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 12.5px;
+      color: var(--text-soft);
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 4px 2px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+    }
+
+    select,
+    input[type="number"] {
+      min-height: 36px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-inset);
+      border: 1px solid var(--border-strong);
+      color: var(--text-strong);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      margin-left: 6px;
+    }
+
+    input[type="number"] { width: 84px; }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .section-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+
+    textarea,
+    pre.out-box {
+      width: 100%;
+      height: 360px;
+      margin-top: 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface-inset);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    textarea {
+      resize: vertical;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    textarea.drag-over {
+      border-color: var(--accent);
+      background: rgba(6, 182, 212, 0.08);
+    }
+
+    pre.out-box {
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-color: var(--border);
+    }
+
+    .meta-stat {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--surface-raised);
+      color: var(--text-soft);
+    }
+
+    .hidden { display: none; }
+
+    @media (max-width: 960px) {
+      .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid2 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .wrap, main { padding-left: 14px; padding-right: 14px; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-val { font-size: 20px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">TS</div>
+        <div>
+          <h1>TermSlim</h1>
+          <div class="sub">Offline terminal output &amp; build log compressor for AI coding agents</div>
+        </div>
+      </div>
+      <div class="btns">
+        <button type="button" id="btnSampleJest">Sample: Jest</button>
+        <button type="button" id="btnSamplePytest">Sample: Pytest</button>
+        <button type="button" id="btnSampleTsc">Sample: TSC</button>
+        <button type="button" id="btnSampleDocker">Sample: Docker</button>
+        <button type="button" id="btnExportJson">Export JSON</button>
+        <button type="button" id="btnCopySlim" class="primary">Copy Slim Output</button>
+        <a class="btn" href="https://github.com/NetherMite-Dev/TermSlim" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis" aria-label="Compression metrics">
+      <div class="card"><div class="kpi-label">Raw tokens</div><div id="kpiRawTok" class="kpi-val">0</div></div>
+      <div class="card"><div class="kpi-label">Slim tokens</div><div id="kpiSlimTok" class="kpi-val val-accent">0</div></div>
+      <div class="card"><div class="kpi-label">Tokens saved</div><div id="kpiSavedTok" class="kpi-val val-ok">0</div></div>
+      <div class="card"><div class="kpi-label">Reduction</div><div id="kpiPct" class="kpi-val val-ok">0%</div></div>
+      <div class="card"><div class="kpi-label">Detected profile</div><div id="kpiProfile" class="kpi-val val-warn">generic</div></div>
+    </section>
+
+    <section class="card row">
+      <div class="controls" role="group" aria-label="Compression passes">
+        <label class="toggle-label"><input type="checkbox" id="optAnsi" checked /> Strip ANSI &amp; spinners</label>
+        <label class="toggle-label"><input type="checkbox" id="optPassing" checked /> Collapse passing &amp; cache lines</label>
+        <label class="toggle-label"><input type="checkbox" id="optDedupe" checked /> Deduplicate repeats</label>
+        <label class="toggle-label"><input type="checkbox" id="optVendor" checked /> Trim vendor stack frames</label>
+        <label class="toggle-label"><input type="checkbox" id="optSpace" checked /> Compact blanks</label>
+      </div>
+      <div class="controls">
+        <label>Profile
+          <select id="optProfile" aria-label="Log profile">
+            <option value="auto" selected>auto</option>
+            <option value="jest">jest / vitest</option>
+            <option value="pytest">pytest</option>
+            <option value="tsc">tsc / eslint</option>
+            <option value="docker">docker / npm</option>
+            <option value="git">git diff</option>
+            <option value="generic">generic</option>
+          </select>
+        </label>
+        <label>Max lines<input id="optMaxLines" type="number" min="20" max="5000" value="250" /></label>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <div class="row">
+          <label for="rawInput" class="section-title">Raw terminal or CI output</label>
+          <div class="btns">
+            <button type="button" id="btnUpload">Open log</button>
+            <input type="file" id="fileInput" class="hidden" accept=".log,.txt,.out,text/plain" />
+            <button type="button" id="btnClear">Clear</button>
+          </div>
+        </div>
+        <textarea id="rawInput" placeholder="Paste or drop any npm test, pytest, tsc, docker build, or CI log here..."></textarea>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <span class="section-title">Agent-ready slim output</span>
+          <span id="lineMeta" class="meta-stat">0 -&gt; 0 lines</span>
+        </div>
+        <pre id="slimOut" class="out-box" aria-live="polite"></pre>
+      </div>
+    </section>
+
+    <div class="row sub">
+      <span>100% local in your browser. Zero network calls.</span>
+      <span>Shortcuts: <span class="kbd">Ctrl/Cmd+Shift+C</span> copy slim output &middot; <span class="kbd">Ctrl/Cmd+K</span> clear</span>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const ANSI_RE = /(?:\x1B\[[0-9;?]*[ -/]*[@-~]|\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)|\x1B[@-Z\\-_])/g;
+      const VENDOR_FRAME_RE = /^\s*(?:at\s+.*(?:node_modules|node:internal|internal\/|webpack:\/\/\/node_modules)|File\s+"[^"]*(?:site-packages|dist-packages|\/lib\/python\d)[^"]*")/i;
+      const PASSING_TEST_RE = /^\s*(?:PASS\s+\S+|✓\s+|✔\s+|ok\s+\d+\s+-|\.{3,}|PASSED\s+|---\s+PASS:|test\s+\S+\s+\.\.\.\s+ok$)/;
+      const NOISE_LINE_RE = /^\s*(?:npm\s+(?:notice|http|timing)|added\s+\d+\s+packages?,\s+and\s+audited|found\s+0\s+vulnerabilities|Downloading\s+\S+|Using\s+cached\s+\S+|#\d+\s+(?:CACHED|DONE\s+\d|transferring\s+context|load\s+metadata|load\s+build\s+definition))/i;
+
+      const SAMPLES = {
+        jest: [
+          '\x1b[32mRUN\x1b[0m v2.1.8 /workspace/api',
+          '\x1b[32mPASS\x1b[0m src/utils/hash.test.ts',
+          '\x1b[32mPASS\x1b[0m src/utils/dates.test.ts',
+          '\x1b[32mPASS\x1b[0m src/auth/session.test.ts',
+          '\x1b[32mPASS\x1b[0m src/auth/roles.test.ts',
+          '\x1b[32mPASS\x1b[0m src/orders/cart.test.ts',
+          '\x1b[32mPASS\x1b[0m src/orders/tax.test.ts',
+          '\x1b[31mFAIL\x1b[0m src/billing/charge.test.ts',
+          '  ● chargeCustomer > retries once on 503',
+          '    Expected: 200',
+          '    Received: 503',
+          '      at Object.<anonymous> (src/billing/charge.test.ts:48:21)',
+          '      at Promise.then.completed (node_modules/jest-circus/build/utils.js:298:28)',
+          '      at new Promise (<anonymous>)',
+          '      at callAsyncCircusFn (node_modules/jest-circus/build/utils.js:231:10)',
+          '      at processTicksAndRejections (node:internal/process/task_queues:95:5)',
+          '      at runNextTicks (node:internal/process/task_queues:64:3)',
+          'console.warn: retrying upstream gateway',
+          'console.warn: retrying upstream gateway',
+          'console.warn: retrying upstream gateway',
+          'console.warn: retrying upstream gateway',
+          'Test Suites: 1 failed, 6 passed, 7 total'
+        ].join('\n'),
+        pytest: [
+          '============================= test session starts ==============================',
+          'PASSED tests/test_models.py::test_user_create',
+          'PASSED tests/test_models.py::test_user_slug',
+          'PASSED tests/test_routes.py::test_health',
+          'PASSED tests/test_routes.py::test_list_items',
+          'PASSED tests/test_cache.py::test_ttl_expiry',
+          '=================================== FAILURES ===================================',
+          '___________________________ test_invoice_rounding ______________________________',
+          'Traceback (most recent call last):',
+          '  File "/app/tests/test_billing.py", line 62, in test_invoice_rounding',
+          '    assert total == Decimal("19.99")',
+          '  File "/usr/lib/python3.12/site-packages/_pytest/assertion/rewrite.py", line 178, in exec_module',
+          '  File "/usr/lib/python3.12/site-packages/pluggy/_callers.py", line 103, in _multicall',
+          '  File "/usr/lib/python3.12/site-packages/_pytest/runner.py", line 241, in <lambda>',
+          'AssertionError: assert Decimal("20.00") == Decimal("19.99")',
+          '=========================== short test summary info ============================',
+          'FAILED tests/test_billing.py::test_invoice_rounding - AssertionError'
+        ].join('\n'),
+        tsc: [
+          'src/api/client.ts(42,15): error TS2345: Argument of type "string | undefined" is not assignable to parameter of type "string".',
+          'src/api/client.ts(42,15): error TS2345: Argument of type "string | undefined" is not assignable to parameter of type "string".',
+          'src/api/client.ts(42,15): error TS2345: Argument of type "string | undefined" is not assignable to parameter of type "string".',
+          'src/components/Table.tsx(88,9): error TS2322: Type "number" is not assignable to type "string".',
+          '',
+          '',
+          'Found 2 errors in 2 files.'
+        ].join('\n'),
+        docker: [
+          '#1 [internal] load build definition from Dockerfile',
+          '#1 transferring context: 412B done',
+          '#1 DONE 0.0s',
+          '#2 [internal] load metadata for docker.io/library/node:20-alpine',
+          '#2 DONE 0.6s',
+          '#3 [1/4] FROM docker.io/library/node:20-alpine',
+          '#3 CACHED',
+          '#4 [2/4] WORKDIR /app',
+          '#4 CACHED',
+          '#5 [3/4] RUN npm ci',
+          'npm notice New minor version of npm available',
+          'npm http fetch GET 200 https://registry.npmjs.org/esbuild 42ms',
+          'npm http fetch GET 200 https://registry.npmjs.org/zod 38ms',
+          'added 412 packages, and audited 413 packages in 6s',
+          'found 0 vulnerabilities',
+          '#6 [4/4] RUN npm run build',
+          'Building...\rBuilding 50%...\rERROR: Build failed with 1 error:',
+          'src/server.ts:19:22: ERROR: Could not resolve "./db/pool"'
+        ].join('\n')
+      };
+
+      const elRaw = document.getElementById('rawInput');
+      const elOut = document.getElementById('slimOut');
+      const elLineMeta = document.getElementById('lineMeta');
+      const elKpiRawTok = document.getElementById('kpiRawTok');
+      const elKpiSlimTok = document.getElementById('kpiSlimTok');
+      const elKpiSavedTok = document.getElementById('kpiSavedTok');
+      const elKpiPct = document.getElementById('kpiPct');
+      const elKpiProfile = document.getElementById('kpiProfile');
+      const btnCopySlim = document.getElementById('btnCopySlim');
+      const fileInput = document.getElementById('fileInput');
+      const optAnsi = document.getElementById('optAnsi');
+      const optPassing = document.getElementById('optPassing');
+      const optDedupe = document.getElementById('optDedupe');
+      const optVendor = document.getElementById('optVendor');
+      const optSpace = document.getElementById('optSpace');
+      const optProfile = document.getElementById('optProfile');
+      const optMaxLines = document.getElementById('optMaxLines');
+
+      let lastResult = null;
+
+      function estimateTokens(text) {
+        if (!text) return 0;
+        const parts = text.match(/(\s+|[A-Za-z]+(?:'[a-z]+)?|\d+|[^\s\w])/g) || [];
+        let count = 0;
+        for (const p of parts) {
+          count += p.length > 7 && /^[A-Za-z]+$/.test(p) ? Math.ceil(p.length / 4) : 1;
+        }
+        return count;
+      }
+
+      function stripAnsiAndSpinners(raw) {
+        const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+        return lines.map((line) => {
+          const finalFrame = line.includes('\r') ? line.split('\r').filter(Boolean).pop() || '' : line;
+          return finalFrame.replace(ANSI_RE, '').replace(/\s+$/, '');
+        }).join('\n');
+      }
+
+      function detectProfile(text) {
+        if (/(?:FAIL|PASS)\s+\S+\.(?:test|spec)\.[jt]sx?|vitest|jest/i.test(text)) return 'jest';
+        if (/===\s*(?:FAILURES|short test summary info)\s*===|pytest|Traceback \(most recent call last\):/i.test(text)) return 'pytest';
+        if (/error TS\d{4}:|\d+:\d+\s+(?:error|warning)\s+\S+\s+\S+/i.test(text)) return 'tsc';
+        if (/^#\d+\s+\[.+?\]|^Step\s+\d+\/\d+\s*:|npm\s+(?:notice|ERR!)/m.test(text)) return 'docker';
+        if (/^diff --git\s+a\/.+?\s+b\//m.test(text)) return 'git';
+        return 'generic';
+      }
+
+      function slim(raw) {
+        const maxLines = Math.max(20, parseInt(optMaxLines.value, 10) || 250);
+        const step1 = optAnsi.checked ? stripAnsiAndSpinners(raw) : raw.replace(/\r\n/g, '\n');
+        const profile = optProfile.value === 'auto' ? detectProfile(step1) : optProfile.value;
+        const inputLines = step1.split('\n');
+        const out = [];
+        let passed = 0;
+        let vendor = 0;
+        let noise = 0;
+        let repLine = null;
+        let repCount = 0;
+
+        const flushRep = () => {
+          if (repLine === null) return;
+          out.push(repCount > 1 ? `${repLine}  [x${repCount} identical lines]` : repLine);
+          repLine = null;
+          repCount = 0;
+        };
+        const flushVendor = () => {
+          if (!vendor) return;
+          out.push(`    ... [${vendor} internal/vendor stack frame${vendor === 1 ? '' : 's'} omitted]`);
+          vendor = 0;
+        };
+        const flushPassed = () => {
+          if (!passed) return;
+          out.push(`[... ${passed} passing test line${passed === 1 ? '' : 's'} collapsed]`);
+          passed = 0;
+        };
+        const flushNoise = () => {
+          if (!noise) return;
+          out.push(`[... ${noise} build/cache boilerplate line${noise === 1 ? '' : 's'} omitted]`);
+          noise = 0;
+        };
+
+        for (const line of inputLines) {
+          const trimmed = line.trim();
+          if (optPassing.checked && (profile === 'jest' || profile === 'pytest' || profile === 'generic') && PASSING_TEST_RE.test(line)) {
+            flushRep(); flushVendor(); flushNoise(); passed++; continue;
+          }
+          if (optPassing.checked && (profile === 'docker' || profile === 'generic') && NOISE_LINE_RE.test(line)) {
+            flushRep(); flushVendor(); flushPassed(); noise++; continue;
+          }
+          if (optVendor.checked && VENDOR_FRAME_RE.test(line)) {
+            flushRep(); flushPassed(); flushNoise(); vendor++; continue;
+          }
+          flushVendor(); flushPassed(); flushNoise();
+
+          if (optSpace.checked && trimmed === '') {
+            flushRep();
+            if (out.length === 0 || out[out.length - 1] === '') continue;
+            out.push('');
+            continue;
+          }
+
+          if (optDedupe.checked) {
+            if (repLine === line) { repCount++; continue; }
+            flushRep();
+            repLine = line;
+            repCount = 1;
+          } else {
+            out.push(line);
+          }
+        }
+
+        flushRep(); flushVendor(); flushPassed(); flushNoise();
+        while (out.length && out[out.length - 1] === '') out.pop();
+
+        let finalLines = out;
+        let truncatedLines = 0;
+        if (out.length > maxLines) {
+          const head = Math.max(10, Math.floor(maxLines * 0.35));
+          const tail = Math.max(10, maxLines - head - 1);
+          truncatedLines = out.length - head - tail;
+          finalLines = [
+            ...out.slice(0, head),
+            `[... ${truncatedLines} middle lines omitted to stay within ${maxLines}-line budget ...]`,
+            ...out.slice(out.length - tail)
+          ];
+        }
+
+        const output = finalLines.join('\n');
+        const rawTokens = estimateTokens(raw);
+        const slimTokens = estimateTokens(output);
+        const savedTokens = Math.max(0, rawTokens - slimTokens);
+        const reductionPct = rawTokens > 0 ? Number(((savedTokens / rawTokens) * 100).toFixed(1)) : 0;
+
+        return {
+          output,
+          profile,
+          stats: {
+            rawLines: raw ? inputLines.length : 0,
+            slimLines: output ? finalLines.length : 0,
+            rawTokens,
+            slimTokens,
+            savedTokens,
+            reductionPct,
+            truncatedLines
+          }
+        };
+      }
+
+      function render() {
+        lastResult = slim(elRaw.value);
+        const s = lastResult.stats;
+        elKpiRawTok.textContent = s.rawTokens.toLocaleString();
+        elKpiSlimTok.textContent = s.slimTokens.toLocaleString();
+        elKpiSavedTok.textContent = s.savedTokens.toLocaleString();
+        elKpiPct.textContent = `${s.reductionPct}%`;
+        elKpiProfile.textContent = lastResult.profile;
+        elLineMeta.textContent = `${s.rawLines} -> ${s.slimLines} lines`;
+        elOut.textContent = lastResult.output || 'Slimmed output appears here as you paste or drop a terminal log.';
+      }
+
+      function copySlim() {
+        if (!lastResult || !lastResult.output) return;
+        const flash = (label) => {
+          btnCopySlim.textContent = label;
+          setTimeout(() => { btnCopySlim.textContent = 'Copy Slim Output'; }, 1200);
+        };
+        if (!navigator.clipboard) { flash('Copy unavailable'); return; }
+        navigator.clipboard.writeText(lastResult.output).then(
+          () => flash('Copied'),
+          () => flash('Copy failed')
+        );
+      }
+
+      function exportJson() {
+        if (!lastResult) return;
+        const blob = new Blob([JSON.stringify(lastResult, null, 2) + '\n'], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'termslim-report.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function loadFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          elRaw.value = String(reader.result || '');
+          render();
+        };
+        reader.readAsText(file);
+      }
+
+      [optAnsi, optPassing, optDedupe, optVendor, optSpace, optProfile, optMaxLines].forEach((el) => {
+        el.addEventListener('change', render);
+        el.addEventListener('input', render);
+      });
+      elRaw.addEventListener('input', render);
+
+      document.getElementById('btnSampleJest').addEventListener('click', () => { elRaw.value = SAMPLES.jest; render(); });
+      document.getElementById('btnSamplePytest').addEventListener('click', () => { elRaw.value = SAMPLES.pytest; render(); });
+      document.getElementById('btnSampleTsc').addEventListener('click', () => { elRaw.value = SAMPLES.tsc; render(); });
+      document.getElementById('btnSampleDocker').addEventListener('click', () => { elRaw.value = SAMPLES.docker; render(); });
+      document.getElementById('btnClear').addEventListener('click', () => { elRaw.value = ''; render(); });
+      document.getElementById('btnUpload').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        loadFile(e.target.files && e.target.files[0]);
+        fileInput.value = '';
+      });
+      elRaw.addEventListener('dragover', (e) => { e.preventDefault(); elRaw.classList.add('drag-over'); });
+      elRaw.addEventListener('dragleave', () => elRaw.classList.remove('drag-over'));
+      elRaw.addEventListener('drop', (e) => {
+        e.preventDefault();
+        elRaw.classList.remove('drag-over');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) loadFile(file);
+      });
+
+      btnCopySlim.addEventListener('click', copySlim);
+      document.getElementById('btnExportJson').addEventListener('click', exportJson);
+
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          copySlim();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          elRaw.value = '';
+          elRaw.focus();
+          render();
+        }
+      });
+
+      elRaw.value = SAMPLES.jest;
+      render();
+    })();
+  </script>
+</body>
+</html>

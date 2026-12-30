@@ -1,0 +1,28 @@
+{
+  "name": "termslim",
+  "version": "1.0.0",
+  "description": "Offline terminal output and build log compressor for AI coding agents — strips ANSI codes, spinners, passing test noise, vendor stack frames, and duplicates before hitting your LLM context window.",
+  "type": "module",
+  "bin": {
+    "termslim": "./cli/termslim.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/termslim.test.mjs",
+    "check": "node --check cli/termslim.mjs && node --check tests/termslim.test.mjs"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "token-optimization",
+    "terminal",
+    "log-compressor",
+    "claude-code",
+    "cursor",
+    "cli",
+    "offline"
+  ],
+  "author": "NetherMite-Dev",
+  "license": "MIT"
+}
